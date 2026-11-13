@@ -60,6 +60,7 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      { source: "/tactics",         destination: "/tactics/index.html", permanent: false },
       { source: "/home",            destination: "/",               permanent: true },
       { source: "/homepage",        destination: "/",               permanent: true },
       { source: "/about",           destination: "/over",            permanent: true },
