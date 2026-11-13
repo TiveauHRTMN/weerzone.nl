@@ -39,7 +39,8 @@ function isPublicPath(pathname: string) {
     pathname.startsWith("/app/verify") ||
     pathname.startsWith("/auth/") ||
     pathname.startsWith("/wkpoule") ||
-    pathname.startsWith("/hartmanwk2026")
+    pathname.startsWith("/hartmanwk2026") ||
+    pathname === "/tactics" || pathname.startsWith("/tactics/")
   );
 }
 
