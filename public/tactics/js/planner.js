@@ -328,19 +328,56 @@ export function liveTips(state, match, { cur, now, next }) {
     }
   }
 
-  // 4. stand: formatie-suggestie voor de volgende blokken
+  // 4. stand: formatie-advies voor de rest van de wedstrijd
+  const adv = scoreAdvice(match, cur, systemOfSeg(now, match.system));
+  if (adv) tips.push(adv);
+  return tips;
+}
+
+/**
+ * Formatie-advies op basis van de stand en het verloop: gelijk, achter, voor, en tegengoals kort na elkaar.
+ * Geeft alleen een tip als het advies afwijkt van de huidige formatie (of een algemene tip bij ruime voorsprong).
+ */
+export function scoreAdvice(match, cur, sysNow) {
+  const goals = match.goals || [];
   let us = 0;
   let them = 0;
-  for (const g of match.goals || []) g.us ? us++ : them++;
-  const sysNow = systemOfSeg(now, match.system);
-  if (them - us >= 2 && SYSTEM_SHAPE[sysNow].voor < 2) {
-    tips.push({ kind: "info", text: `${us}–${them} achter: probeer 2-1-2 voor meer aanvallers.`, action: "set-system", data: "2-1-2" });
-  } else if (them - us >= 2 && sysNow === "2-1-2" && SYSTEM_SHAPE[sysNow].achter < 3) {
-    tips.push({ kind: "info", text: `${us}–${them} achter en het lekt: 3-1-1 zet een extra verdediger neer.`, action: "set-system", data: "3-1-1" });
-  } else if (us - them >= 3) {
-    tips.push({ kind: "good", text: `Ruim voor (${us}–${them}): mooi moment om kinderen eens op een andere plek te laten spelen.` });
+  for (const g of goals) g.us ? us++ : them++;
+  const diff = us - them;
+  const st = `${us}–${them}`;
+  // tegengoals in ongeveer de laatste 10 minuten: "het lekt nu"
+  const recentAgainst = goals.filter((g) => !g.us && g.seg >= cur - 2).length;
+  const recentFor = goals.filter((g) => g.us && g.seg >= cur - 2).length;
+  const late = cur >= 6; // laatste blok
+  const shape = SYSTEM_SHAPE[sysNow];
+
+  let sys = null;
+  let text = "";
+  let kind = "info";
+  if (recentAgainst >= 2 && shape.achter < 3) {
+    sys = "3-1-1";
+    text = `${recentAgainst} tegengoals kort na elkaar: eerst achterin dicht met 3-1-1.`;
+    kind = "warn";
+  } else if (diff <= -2) {
+    if (shape.voor < 2) { sys = "2-1-2"; text = `${st} achter: 2-1-2 zet twee spitsen voorin, meer kans op een goal.`; }
+    else if (recentAgainst >= 1) { sys = "2-2-1"; text = `${st} achter en het blijft lekken: 2-2-1 geeft meer grip op het middenveld.`; }
+  } else if (diff === -1) {
+    if (late && shape.voor < 2) { sys = "2-1-2"; text = `${st} en het laatste blok: alles naar voren met 2-1-2.`; }
+    else if (shape.achter >= 3 || (sysNow === "1-3-1" && recentAgainst)) { sys = "2-2-1"; text = `${st} achter: 2-2-1 is aanvallender dan nu, zonder de achterkant open te zetten.`; }
+    else if (sysNow === "2-2-1" && recentFor === 0 && cur >= 2) { sys = "2-1-2"; text = `${st} achter en voorin komt weinig: probeer 2-1-2 met een extra spits.`; }
+  } else if (diff === 0) {
+    if (them >= 2 && shape.achter < 2) { sys = "2-2-1"; text = `Gelijk (${st}) maar we krijgen er veel tegen: 2-2-1 is steviger.`; }
+    else if (shape.achter >= 3) { sys = "2-2-1"; text = `Gelijk (${st}): 3-1-1 is erg verdedigend, met 2-2-1 kun je winnen zonder open te staan.`; }
+    else if (late && shape.voor < 2 && recentAgainst === 0) { sys = "2-1-2"; text = `Gelijk in het laatste blok: met 2-1-2 ga je voor de winst.`; }
+    else if (us === 0 && cur >= 4 && shape.voor < 2) { sys = "2-1-2"; text = `Nog 0–0 na de rust: 2-1-2 brengt meer aanvallers.`; }
+  } else if (diff === 1) {
+    if (late && shape.achter < 3) { sys = "3-1-1"; text = `Nipt voor (${st}) in het laatste blok: 3-1-1 houdt het dicht.`; kind = "good"; }
+    else if (recentAgainst >= 1 && shape.achter < 2) { sys = "2-2-1"; text = `Nipt voor (${st}) en de tegenstander komt terug: 2-2-1 geeft meer rust.`; }
+  } else if (diff >= 3) {
+    return { kind: "good", text: `Ruim voor (${st}): mooi moment om kinderen eens op een andere plek te laten spelen.` };
   }
-  return tips;
+  if (!sys || sys === sysNow) return null;
+  return { kind, text, action: "set-system", data: sys };
 }
 
 export { blockOfSeg, swapInSeg };
