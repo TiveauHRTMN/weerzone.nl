@@ -3,8 +3,17 @@
 import type { HourlyForecast } from "@/lib/types";
 import type { PluimIntelligence } from "@/lib/model-blend";
 
+// Alleen wat de grafiek echt tekent. Dit is een client component: alles wat we
+// meegeven gaat als RSC-payload mee (en nog eens inline in de HTML). Met het
+// volledige HourlyForecast-object (mariana/oracle-metadata, 96+ uur) was dat
+// ~125 KB per plaatspagina — de grootste post in de ISR writes.
+// Server-side omzetten met toPluimHours() in DayBriefing.
+export type PluimHour = Pick<HourlyForecast, "time" | "temperature" | "precipitation"> & {
+  models?: Partial<Record<"harmonie" | "icon" | "arome", { temperature: number }>>;
+};
+
 interface Props {
-  hourly: HourlyForecast[]; // verwacht 48 items
+  hourly: PluimHour[]; // verwacht 48 items
   sunrise?: string;
   sunset?: string;
   pluim?: PluimIntelligence | null;

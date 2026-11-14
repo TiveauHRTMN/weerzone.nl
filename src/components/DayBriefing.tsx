@@ -19,9 +19,23 @@ import {
 } from "@/lib/model-blend";
 import HeroWeatherStory from "@/components/HeroWeatherStory";
 import BuienradarRadar from "@/components/BuienradarRadar";
-import ModelPluim from "@/components/ModelPluim";
+import ModelPluim, { type PluimHour } from "@/components/ModelPluim";
 import ExpertMode from "@/components/ExpertMode";
 import { reedExpertReading } from "@/lib/reed-expert-reading";
+
+const PLUIM_MODEL_KEYS = ["harmonie", "icon", "arome"] as const;
+
+/** Strip de uurdata tot wat ModelPluim tekent — scheelt ~125 KB RSC-payload per pagina. */
+function toPluimHours(hourly: HourlyForecast[]): PluimHour[] {
+  return hourly.slice(0, 48).map((h) => {
+    const models: NonNullable<PluimHour["models"]> = {};
+    for (const key of PLUIM_MODEL_KEYS) {
+      const t = h.models?.[key]?.temperature;
+      if (typeof t === "number") models[key] = { temperature: t };
+    }
+    return { time: h.time, temperature: h.temperature, precipitation: h.precipitation, models };
+  });
+}
 
 interface DayBriefingProps {
   ctx: AgentContext;
@@ -415,7 +429,7 @@ export default function DayBriefing({ ctx, preferences, dayOffset, airQuality, h
         <div className="va-section-head px-1">
           <div><span className="va-onsky va-micro">Komende 48 uur</span><h2>Temperatuurverwachting</h2></div>
         </div>
-        <ModelPluim hourly={ctx.weather.hourly} sunrise={ctx.weather.sunrise} sunset={ctx.weather.sunset} pluim={pluim} />
+        <ModelPluim hourly={toPluimHours(ctx.weather.hourly)}sunrise={ctx.weather.sunrise} sunset={ctx.weather.sunset} pluim={pluim} />
       </section>
 
       <section className="space-y-3">

@@ -74,10 +74,10 @@ function AnonymousNav({ loading }: { loading: boolean }) {
         </Link>
         {!loading && (
           <div className="flex items-center gap-2">
-            <Link href="/app/login" className="rounded-xl border border-black/10 bg-white/25 px-3 py-2 text-[10px] font-black uppercase tracking-wider text-slate-950 sm:px-4">
+            <Link href="/app/login" prefetch={false} className="rounded-xl border border-black/10 bg-white/25 px-3 py-2 text-[10px] font-black uppercase tracking-wider text-slate-950 sm:px-4">
               Inloggen
             </Link>
-            <Link href="/app/signup" className="rounded-xl bg-slate-950 px-3 py-2 text-[10px] font-black uppercase tracking-wider text-white sm:px-4">
+            <Link href="/app/signup" prefetch={false} className="rounded-xl bg-slate-950 px-3 py-2 text-[10px] font-black uppercase tracking-wider text-white sm:px-4">
               Account maken
             </Link>
           </div>

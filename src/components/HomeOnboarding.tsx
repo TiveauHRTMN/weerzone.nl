@@ -35,10 +35,10 @@ function AuthActions({ signedIn }: { signedIn: boolean }) {
 
   return (
     <div className="flex w-full max-w-md flex-col justify-center gap-3 sm:flex-row">
-      <Link href="/app/login" className="inline-flex min-h-12 flex-1 items-center justify-center rounded-lg border border-white/25 bg-[var(--wz-blue-dark)] px-6 py-3 text-sm font-black text-white shadow-lg shadow-slate-950/15 transition hover:bg-[var(--wz-blue-deep)]">
+      <Link href="/app/login" prefetch={false} className="inline-flex min-h-12 flex-1 items-center justify-center rounded-lg border border-white/25 bg-[var(--wz-blue-dark)] px-6 py-3 text-sm font-black text-white shadow-lg shadow-slate-950/15 transition hover:bg-[var(--wz-blue-deep)]">
         Inloggen
       </Link>
-      <Link href="/app/signup" className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-lg bg-white px-6 py-3 text-sm font-black text-slate-950 shadow-lg shadow-slate-950/15 transition hover:bg-slate-50">
+      <Link href="/app/signup" prefetch={false} className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-lg bg-white px-6 py-3 text-sm font-black text-slate-950 shadow-lg shadow-slate-950/15 transition hover:bg-slate-50">
         Aanmelden <ArrowRight className="h-4 w-4" aria-hidden />
       </Link>
     </div>
