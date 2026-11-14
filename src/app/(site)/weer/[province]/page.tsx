@@ -65,7 +65,8 @@ export default async function ProvincePage({ params }: { params: Promise<{ provi
 
   // Gebruik de eerste stad uit de lijst als referentie voor de provincie
   const refCity = mainCities[0] || places[0] || DUTCH_CITIES.find(c => c.name === "De Bilt")!;
-  const weather = await fetchWeatherData(refCity.lat, refCity.lon);
+  // 43200 = de `revalidate` van deze pagina; een kortere fetch-cache verkort de pagina (zie lib/weather.ts).
+  const weather = await fetchWeatherData(refCity.lat, refCity.lon, false, false, undefined, "nl", false, 43200);
 
   if (!weather) {
     return <div>Data tijdelijk niet beschikbaar...</div>;

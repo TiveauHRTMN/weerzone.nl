@@ -164,11 +164,11 @@ function parseWarningBlock(
   };
 }
 
-async function fetchProvincePage(slug: string): Promise<KNMIWarning[]> {
+async function fetchProvincePage(slug: string, cacheSeconds: number): Promise<KNMIWarning[]> {
   const url = `https://www.knmi.nl/nederland-nu/weer/waarschuwingen/${slug}`;
   try {
     const res = await fetch(url, {
-      next: { revalidate: 300 },
+      next: { revalidate: cacheSeconds },
       headers: { "User-Agent": "WeerzoneBot/1.0 (+https://weerzone.nl)" },
       signal: AbortSignal.timeout(3000),
     });
@@ -198,10 +198,10 @@ async function fetchProvincePage(slug: string): Promise<KNMIWarning[]> {
 }
 
 /** Haal alle actieve KNMI-waarschuwingen op (12 provincies parallel). */
-export async function fetchKNMIWarnings(): Promise<KNMIWarning[]> {
+export async function fetchKNMIWarnings(cacheSeconds = 300): Promise<KNMIWarning[]> {
   if (process.env.NEXT_PHASE === "phase-production-build") return [];
 
-  const all = await Promise.all(PROVINCE_SLUGS.map(fetchProvincePage));
+  const all = await Promise.all(PROVINCE_SLUGS.map((slug) => fetchProvincePage(slug, cacheSeconds)));
   return all.flat();
 }
 

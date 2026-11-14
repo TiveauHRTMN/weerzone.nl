@@ -9,8 +9,7 @@ import LocalComparison from "@/components/LocalComparison";
 import ZakelijkCTA from "@/components/ZakelijkCTA";
 import { getLocationSEOContent } from "@/app/actions";
 import { fetchWeatherData } from "@/lib/weather";
-import { fetchKNMIWarnings, warningsForProvince } from "@/lib/knmi-warnings";
-import KnmiWarningBanner from "@/components/KnmiWarningBanner";
+import KnmiWarningBannerLive from "@/components/KnmiWarningBannerLive";
 import Link from "next/link";
 import { getLocationWeatherProfile } from "@/lib/location-profile";
 import { venueH1, venueMetaTitle } from "@/lib/venue-content";
@@ -174,13 +173,14 @@ export default async function PlaceWeatherPage({ params }: PageProps) {
   const locationProfile = getLocationWeatherProfile(place);
 
   // Fetch weather, KNMI warnings, and SEO data all in parallel
-  const [initialWeather, allWarnings, hermesSEO, seoContent] = await Promise.all([
-    fetchWeatherData(place.lat, place.lon, false, true, place, "nl", true).catch(() => undefined),
-    fetchKNMIWarnings().catch(() => []),
+  // De laatste 43200 is dezelfde 12 uur als `revalidate` hieronder: een kortere
+  // fetch-cache verkort de hele pagina (zie LIVE_CACHE_SECONDS in lib/weather.ts).
+  // De waarschuwingen komen live in de browser (KnmiWarningBannerLive).
+  const [initialWeather, hermesSEO, seoContent] = await Promise.all([
+    fetchWeatherData(place.lat, place.lon, false, true, place, "nl", true, 43200).catch(() => undefined),
     getHermesSEO(place.name, province).catch(() => null),
     getLocationSEOContent(place.name, provLabel, place.character, place.venueType).catch(() => ""),
   ]);
-  const provinceWarnings = warningsForProvince(allWarnings, province);
 
   // Hermes Disaster SEO: Dynamic Schema Injection
   let schemaTitle = `Weer ${place.name} — WEERZONE`;
@@ -243,7 +243,7 @@ export default async function PlaceWeatherPage({ params }: PageProps) {
           ])}
       />
       <main>
-        <KnmiWarningBanner warnings={provinceWarnings} />
+        <KnmiWarningBannerLive province={province} />
 
         <WeatherDashboard
           initialCity={place}

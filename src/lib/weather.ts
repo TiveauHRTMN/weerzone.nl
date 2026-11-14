@@ -101,7 +101,18 @@ interface ConvectiveHourlyData {
   wind_direction_80m?: Array<number | null>;
 }
 
-async function fetchConvectiveHourly(lat: number, lon: number, timezone: string): Promise<ConvectiveHourlyData | null> {
+/**
+ * Hoe lang een Open-Meteo-antwoord in Vercels Data Cache blijft, standaard.
+ *
+ * Let op bij ISR-pagina's: een fetch met een kortere `revalidate` dan de pagina
+ * verkort de hele pagina (Next-documentatie, `fetch` → `options.next.revalidate`).
+ * Met 600 hier werden de ~13.000 plaatspagina's (`revalidate = 43200`) in de
+ * praktijk elke 5 tot 10 minuten opnieuw gemaakt, met telkens ~20 cache-writes.
+ * Zo'n pagina geeft daarom zijn eigen, langere tijd mee via `cacheSeconds`.
+ */
+export const LIVE_CACHE_SECONDS = 600;
+
+async function fetchConvectiveHourly(lat: number, lon: number, timezone: string, cacheSeconds = LIVE_CACHE_SECONDS): Promise<ConvectiveHourlyData | null> {
   const params = new URLSearchParams({
     latitude: lat.toString(),
     longitude: lon.toString(),
@@ -122,7 +133,7 @@ async function fetchConvectiveHourly(lat: number, lon: number, timezone: string)
 
   try {
     const res = await fetch(`${OPEN_METEO_BASE}?${params}`, {
-      next: { revalidate: 600 },
+      next: { revalidate: cacheSeconds },
       signal: AbortSignal.timeout(3000),
     });
     if (!res.ok) return null;
@@ -138,7 +149,7 @@ async function fetchConvectiveHourly(lat: number, lon: number, timezone: string)
  * uv_index_max — dat veld komt terug als null. Daarom halen we de UV apart op bij
  * het default/global model (best_match), dat wél een UV-verwachting heeft.
  */
-async function fetchUvIndexMaxByDate(lat: number, lon: number, timezone: string): Promise<Map<string, number>> {
+async function fetchUvIndexMaxByDate(lat: number, lon: number, timezone: string, cacheSeconds = LIVE_CACHE_SECONDS): Promise<Map<string, number>> {
   const params = new URLSearchParams({
     latitude: lat.toString(),
     longitude: lon.toString(),
@@ -148,7 +159,7 @@ async function fetchUvIndexMaxByDate(lat: number, lon: number, timezone: string)
   });
   try {
     const res = await fetch(`${OPEN_METEO_BASE}?${params}`, {
-      next: { revalidate: 600 },
+      next: { revalidate: cacheSeconds },
       signal: AbortSignal.timeout(3000),
     });
     if (!res.ok) return new Map();
@@ -187,7 +198,8 @@ async function fetchModel(
   url: string,
   lat: number,
   lon: number,
-  extraParams?: Record<string, string>
+  extraParams?: Record<string, string>,
+  cacheSeconds = LIVE_CACHE_SECONDS,
 ): Promise<RawModelHourly | null> {
   const params = new URLSearchParams({
     latitude: lat.toString(),
@@ -201,7 +213,7 @@ async function fetchModel(
 
   try {
     const res = await fetch(`${url}?${params}`, {
-      next: { revalidate: 600 },
+      next: { revalidate: cacheSeconds },
       signal: AbortSignal.timeout(3000),
     });
     if (!res.ok) return null;
@@ -248,13 +260,15 @@ export async function fetchWeatherData(
   forceHighRes: boolean = false,
   marianaLocation?: { name?: string; province?: string; lat: number; lon: number; id?: string; locationId?: string },
   locale: Locale = "nl",
-  includeExternalAi: boolean = false
+  includeExternalAi: boolean = false,
+  /** Data Cache-tijd van alle onderliggende fetches. ISR-pagina's geven hier hun eigen `revalidate`. */
+  cacheSeconds: number = LIVE_CACHE_SECONDS
 ): Promise<WeatherData> {
   // Skip live API calls during Next.js build-time static generation
   if (process.env.NEXT_PHASE === 'phase-production-build') return null as any;
   const timezone = locale === "de" ? "Europe/Berlin" : locale === "fr" ? "Europe/Paris" : locale === "es" ? "Europe/Madrid" : "Europe/Amsterdam";
-  const convectivePromise = isBot ? Promise.resolve(null) : fetchConvectiveHourly(lat, lon, timezone);
-  const uvPromise = fetchUvIndexMaxByDate(lat, lon, timezone);
+  const convectivePromise = isBot ? Promise.resolve(null) : fetchConvectiveHourly(lat, lon, timezone, cacheSeconds);
+  const uvPromise = fetchUvIndexMaxByDate(lat, lon, timezone, cacheSeconds);
 
   const attemptFetch = async (): Promise<any> => {
     const models = BASE_MODELS_BY_LOCALE[locale];
@@ -274,7 +288,7 @@ export async function fetchWeatherData(
     })}`;
     try {
       const res = await fetch(url, { 
-        next: { revalidate: 600 },
+        next: { revalidate: cacheSeconds },
         signal: AbortSignal.timeout(3000)
       });
       if (!res.ok) {
@@ -304,11 +318,11 @@ export async function fetchWeatherData(
     const extraModelPromises: Promise<any>[] =
       !isBot && forceHighRes
         ? [
-            fetchModel(OPEN_METEO_BASE, lat, lon, { models: SECONDARY_MODEL_BY_LOCALE[locale] }).catch(() => null),
-            fetchModel(OPEN_METEO_BASE, lat, lon, { models: "meteofrance_arome_france_hd" }).catch(() => null),
-            fetchModel(OPEN_METEO_BASE, lat, lon, { models: "ecmwf_ifs0p25" }).catch(() => null),
-            fetchModel(OPEN_METEO_BASE, lat, lon, { models: "gfs_seamless" }).catch(() => null),
-            fetchModel(ECMWF_BASE, lat, lon, { models: "ecmwf_aifs025_single" }).catch(() => null),
+            fetchModel(OPEN_METEO_BASE, lat, lon, { models: SECONDARY_MODEL_BY_LOCALE[locale] }, cacheSeconds).catch(() => null),
+            fetchModel(OPEN_METEO_BASE, lat, lon, { models: "meteofrance_arome_france_hd" }, cacheSeconds).catch(() => null),
+            fetchModel(OPEN_METEO_BASE, lat, lon, { models: "ecmwf_ifs0p25" }, cacheSeconds).catch(() => null),
+            fetchModel(OPEN_METEO_BASE, lat, lon, { models: "gfs_seamless" }, cacheSeconds).catch(() => null),
+            fetchModel(ECMWF_BASE, lat, lon, { models: "ecmwf_aifs025_single" }, cacheSeconds).catch(() => null),
           ]
         : [];
 
