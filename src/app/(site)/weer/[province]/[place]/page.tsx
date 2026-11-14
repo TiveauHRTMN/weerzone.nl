@@ -1,4 +1,5 @@
 import { notFound, permanentRedirect } from "next/navigation";
+import { connection } from "next/server";
 import type { Metadata } from "next";
 import { Manrope } from "next/font/google";
 import { findPlace, isNLProvince, nearbyPlaces, NL_PLACES, placeRouteSlug, PROVINCE_LABELS, type Province } from "@/lib/places-data";
@@ -24,27 +25,19 @@ interface PageProps {
   params: Promise<{ province: string; place: string }>;
 }
 
-// Leeg [] i.p.v. de grote steden (2026-07-04): de weer-fetch is tijdens
-// `next build` uitgeschakeld (weather.ts, NEXT_PHASE-check), dus de prerender
-// bakte bij elke deploy juist op de belangrijkste pagina's de lege "even niet
-// beschikbaar"-kaart in de ISR-cache (SEO-audit 2026-07-03: Venlo, Camping De
-// Lakens). Leeg = niets prerenderen; alle ~10K pagina's genereren on-demand
-// mét echte data en blijven ISR-gecachet (generateStaticParams helemaal
-// weglaten maakt de route volledig dynamisch — live geverifieerd). Onbekende
-// plaatsen vangt findPlace() + notFound() af.
-export function generateStaticParams() {
-  return [];
-}
-
 import { getHermesSEO } from "@/lib/seo";
 import { hreflangSelf } from "@/lib/hreflang";
 import { buildCityGeoBlock } from "@/lib/geo-blocks";
 import CityGeoBlock from "@/components/CityGeoBlock";
 
-// TIJDELIJK 24u i.p.v. 12u om ISR-writes te drukken (2026-11-14). Terug naar
-// 43200 of pagina/weerblok splitsen zodra de kosten onder controle zijn.
-export const revalidate = 86400;
-export const dynamicParams = true;
+// CACHING (2026-11-14): géén ISR meer. Deze ~13.800 pagina's waren de grootste
+// kostenpost op Vercel (ISR writes: ~56 write units van 8 KB per regeneratie).
+// De pagina rendert nu dynamisch (connection() hieronder) en wordt alleen in
+// de gratis CDN-cache bewaard via `Vercel-CDN-Cache-Control` in next.config.ts
+// (s-maxage 1u + stale-while-revalidate). Fetches met next.revalidate blijven
+// gewoon in de Data Cache, dus Open-Meteo krijgt niet meer calls.
+// Geen `export const dynamic = "force-dynamic"`: dat zet alle fetches op
+// no-store en blaast het Open-Meteo-quotum op.
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { province, place: slug } = await params;
@@ -92,6 +85,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 export default async function PlaceWeatherPage({ params }: PageProps) {
+  await connection(); // request-time render; caching gebeurt op de CDN (zie boven)
   const { province, place: slug } = await params;
   if (!isNLProvince(province)) notFound();
   let place = findPlace(province, slug);
@@ -109,10 +103,8 @@ export default async function PlaceWeatherPage({ params }: PageProps) {
     }
   }
 
-  // Bot-detectie via headers() is weggehaald — was dynamisch-renderen forceren
-  // zonder echt effect. fetchWeatherData hieronder geeft forceHighRes=false,
-  // waardoor de isBot-vlag intern alsnog nergens gelezen werd. Nu kan deze
-  // pagina via revalidate=300 cachebaar zijn.
+  // Bot-detectie via headers() is weggehaald: fetchWeatherData hieronder geeft
+  // forceHighRes=false, waardoor de isBot-vlag intern nergens gelezen werd.
 
   // Als niet in statische lijst, check DB (OpenClaw's vondsten)
   if (!place) {
@@ -146,13 +138,13 @@ export default async function PlaceWeatherPage({ params }: PageProps) {
 
   // Bouw dezelfde premium agent-context als /vandaag, maar voor déze plaats.
   // buildAgentContext doet alleen cache/storage-reads met deadlines (geen LLM),
-  // dus het is veilig voor de ~10k programmatische ISR-pagina's.
+  // dus het is veilig voor de ~13.800 programmatische plaatspagina's.
   // Programmatisch profiel: basismodel op een ~5 km raster i.p.v. de zes-modellen-
   // pluim op het exacte punt. De pluim kostte ~9 Open-Meteo-calls per render; over
   // 13.775 pagina's ging dat 25x over het gratis dagquotum heen. Gevolg: 429's, een
   // falende ISR-revalidatie en pagina's die dagenlang een oude verwachting bleven
-  // tonen (audit 2026-09-10). De deadline mag ruim: dit draait in de achtergrond-
-  // regeneratie, en een gemiste deadline betekent hier een throw + nóg een dag oud.
+  // tonen (audit 2026-09-10). De deadline mag ruim: dankzij stale-while-revalidate
+  // op de CDN draait dit meestal op de achtergrond; een gemiste deadline = throw.
   const grid = snapToGrid(place.lat, place.lon, PROGRAMMATIC_GRID_STEP);
   const [ctx, airQuality, allWarnings, hermesSEO, seoContent] = await Promise.all([
     buildAgentContext(
@@ -166,8 +158,9 @@ export default async function PlaceWeatherPage({ params }: PageProps) {
     getLocationSEOContent(place.name, provLabel, place.character, place.venueType).catch(() => ""),
   ]);
   if (!ctx) {
-    // Throw i.p.v. de "even niet beschikbaar"-kaart renderen: bij ISR-
-    // revalidatie blijft de laatste goede versie staan (Next retry't daarna);
+    // Throw i.p.v. de "even niet beschikbaar"-kaart renderen: een 5xx wordt
+    // niet door de CDN gecachet, dus bij een achtergrond-revalidatie blijft de
+    // laatste goede versie staan;
     // de oude kaart werd als HTTP 200 tot 12 uur gecachet en geïndexeerd
     // (SEO-audit 2026-07-03, die dag echt op Venlo gebeurd). Zonder eerdere
     // goede versie vangt weer/error.tsx dit op met een 5xx.

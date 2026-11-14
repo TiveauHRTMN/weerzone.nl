@@ -98,6 +98,22 @@ const nextConfig: NextConfig = {
         source: "/(.*)",
         headers: securityHeaders,
       },
+      {
+        // Plaatspagina's renderen request-time (geen ISR, zie de page) en worden
+        // alleen in Vercels CDN-cache bewaard — gratis, i.t.t. ISR writes.
+        // Vercel-CDN-Cache-Control gaat vóór Next's `private`-Cache-Control en
+        // wordt niet naar de browser gestuurd. RSC-requests krijgen een eigen
+        // cache-key via ?_rsc= en Vary. Expliciete provincielijst zodat
+        // /weer/themas/* (ISR) hier niet onder valt.
+        source:
+          "/weer/:province(groningen|friesland|drenthe|overijssel|flevoland|gelderland|utrecht|noord-holland|zuid-holland|zeeland|noord-brabant|limburg)/:place",
+        headers: [
+          {
+            key: "Vercel-CDN-Cache-Control",
+            value: "public, s-maxage=3600, stale-while-revalidate=43200",
+          },
+        ],
+      },
     ];
   },
 };
