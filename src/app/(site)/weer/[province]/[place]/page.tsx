@@ -41,7 +41,9 @@ import { hreflangSelf } from "@/lib/hreflang";
 import { buildCityGeoBlock } from "@/lib/geo-blocks";
 import CityGeoBlock from "@/components/CityGeoBlock";
 
-export const revalidate = 43200;
+// TIJDELIJK 24u i.p.v. 12u om ISR-writes te drukken (2026-11-14). Terug naar
+// 43200 of pagina/weerblok splitsen zodra de kosten onder controle zijn.
+export const revalidate = 86400;
 export const dynamicParams = true;
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
