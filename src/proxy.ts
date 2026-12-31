@@ -120,6 +120,28 @@ function cityRedirect(pathname: string, search: string, requestUrl: string): Nex
 const SITE_PAUSED = true;
 const PAUSE_ALLOWED = new Set(["/weerzone-logo.png", "/favicon.ico"]);
 
+/**
+ * Aanmelden voor de weermail. De nieuwe Weerzone doet het werk en staat nog afgeschermd; wij geven alleen het formulier door.
+ * Zonder deze twee instellingen staat de knop niet op de pagina. Koekjes gaan niet mee.
+ */
+const WEERMAIL = "/nieuwsbrief";
+const PAUZE_ZONDER_KNOP = COMING_SOON_HTML.replace(/<a class="knop".*<\/a>\n/, "");
+async function weermail(request: NextRequest, bron: string, sleutel: string) {
+  try {
+    const post = request.method === "POST", lijf = post ? await request.text() : undefined;
+    if (lijf && lijf.length > 4000) return new NextResponse(null, { status: 413 });
+    const res = await fetch(new URL(WEERMAIL + request.nextUrl.search, bron), {
+      method: post ? "POST" : "GET", body: lijf, redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(25_000),
+      headers: { "x-vercel-protection-bypass": sleutel, "x-wz-bezoeker": request.headers.get("x-real-ip") ?? "onbekend", ...(post ? { "content-type": "application/x-www-form-urlencoded" } : {}) },
+    });
+    if (res.status >= 300 && res.status < 400) throw new Error("afgeschermd"); // de sleutel klopt niet meer
+    return new NextResponse(await res.text(), { status: res.status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer", "x-robots-tag": "noindex", "x-frame-options": "DENY" } });
+  } catch (e) {
+    console.error("Weermail:", e instanceof Error ? e.message : "onbekend");
+    return new NextResponse("Dat lukte niet. Probeer het straks nog eens.", { status: 503, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
+  }
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
@@ -131,7 +153,9 @@ export async function proxy(request: NextRequest) {
   }
 
   if (SITE_PAUSED && !PAUSE_ALLOWED.has(pathname)) {
-    return new NextResponse(COMING_SOON_HTML, {
+    const bron = process.env.WEERMAIL_BRON, sleutel = process.env.WEERMAIL_SLEUTEL;
+    if (bron && sleutel && pathname === WEERMAIL) return weermail(request, bron, sleutel);
+    return new NextResponse(bron && sleutel ? COMING_SOON_HTML : PAUZE_ZONDER_KNOP, {
       status: 503,
       headers: {
         "content-type": "text/html; charset=utf-8",
