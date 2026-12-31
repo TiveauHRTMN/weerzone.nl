@@ -125,7 +125,7 @@ const COMING_SOON_HTML = `<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>WEERZONE · Vanaf 1 juni 2027 terug</title>
+<title>WEERZONE · Vanaf 4 januari 2027 terug</title>
 <link rel="icon" href="/favicon.ico">
 <style>
   *{margin:0;padding:0;box-sizing:border-box}
@@ -144,7 +144,7 @@ const COMING_SOON_HTML = `<!DOCTYPE html>
 <main>
   <img src="/weerzone-logo.png" alt="WEERZONE">
   <div class="bar"></div>
-  <h1>Vanaf 1 juni 2027 terug.</h1>
+  <h1>Vanaf 4 januari 2027 terug.</h1>
   <p>We zijn Weerzone aan het verbouwen. Tot dan!</p>
 </main>
 </body>
@@ -166,7 +166,7 @@ export async function proxy(request: NextRequest) {
       headers: {
         "content-type": "text/html; charset=utf-8",
         "cache-control": "no-store",
-        "retry-after": "Tue, 01 Jun 2027 00:00:00 GMT",
+        "retry-after": "Mon, 04 Jan 2027 11:00:00 GMT",
       },
     });
   }
